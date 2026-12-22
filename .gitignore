@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 .gradle
 build/
 !gradle/wrapper/gradle-wrapper.jar
@@ -41,3 +42,42 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+=======
+# Gradle fayllari va keshlari
+.gradle
+**/build/
+!src/**/build/
+
+# Lokal konfiguratsiya (har bir kompyuter uchun alohida bo'ladi)
+local.properties
+
+# IntelliJ IDEA / Android Studio fayllari
+*.iml
+.idea/
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/gradle.xml
+.idea/assetWizardSettings.xml
+.idea/dictionaries
+.idea/libraries
+.idea/caches
+.idea/modules.xml
+.idea/navEditor.xml
+
+# Log va vaqtinchalik fayllar
+*.log
+*.hprof
+.DS_Store
+Thumbs.db
+
+# Keystore (Xavfsizlik kalitlari - hech qachon GitHub ga yuklamang!)
+*.jks
+*.keystore
+
+# Android / NDK / Kotlin qo'shimcha fayllari
+captures/
+.externalNativeBuild
+.cxx/
+*.apk
+*.aab
+>>>>>>> a1629b9985d8330688e3dd10aa581927aa80c287
