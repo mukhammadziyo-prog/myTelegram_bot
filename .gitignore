@@ -1,21 +1,37 @@
+# Gradle fayllari va keshlari
 .gradle
 **/build/
-!**/src/**/build/
+!src/**/build/
 
-# Ignore Gradle GUI config
-gradle-app.setting
+# Lokal konfiguratsiya (har bir kompyuter uchun alohida bo'ladi)
+local.properties
 
-# Avoid ignoring Gradle wrapper jar file (.jar files are usually ignored)
-!gradle-wrapper.jar
+# IntelliJ IDEA / Android Studio fayllari
+*.iml
+.idea/
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/gradle.xml
+.idea/assetWizardSettings.xml
+.idea/dictionaries
+.idea/libraries
+.idea/caches
+.idea/modules.xml
+.idea/navEditor.xml
 
-# Avoid ignore Gradle wrapper properties
-!gradle-wrapper.properties
+# Log va vaqtinchalik fayllar
+*.log
+*.hprof
+.DS_Store
+Thumbs.db
 
-# Cache of project
-.gradletasknamecache
+# Keystore (Xavfsizlik kalitlari - hech qachon GitHub ga yuklamang!)
+*.jks
+*.keystore
 
-# Eclipse Gradle plugin generated files
-# Eclipse Core
-.project
-# JDT-specific (Eclipse Java Development Tools)
-.classpath
+# Android / NDK / Kotlin qo'shimcha fayllari
+captures/
+.externalNativeBuild
+.cxx/
+*.apk
+*.aab
