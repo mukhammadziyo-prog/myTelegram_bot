@@ -13,9 +13,8 @@ public class MyBot extends TelegramLongPollingBot {
 
     @Override
     public String getBotToken() {
-        // @BotFather bergan maxfiy token
-        return "9192134411:AAHBrSn2hJf_MbTQRDtOnjV5INAMKHSDA60";
-    }
+        return System.getenv("BOT_TOKEN");
+         }
 
     @Override
     public void onUpdateReceived(Update update) {
