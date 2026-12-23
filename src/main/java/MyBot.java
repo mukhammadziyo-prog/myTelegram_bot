@@ -27,6 +27,7 @@ public class MyBot extends TelegramLongPollingBot {
 
             if (xabar.equals("/start")) {
                 javob.setText("Assalomu alaykum! Bot ishga tushdi.");
+                javob.setText("Nimalar bilan bilan bo'lishmoqchisiz?");
             } else {
                 javob.setText("Siz yozdingiz: " + xabar);
             }
