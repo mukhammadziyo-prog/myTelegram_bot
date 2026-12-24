@@ -37,6 +37,14 @@ public class MyBot extends TelegramLongPollingBot {
             } catch (TelegramApiException e) {
                 e.printStackTrace();
             }
+            if (xabar.equals("/start") || xabar.equals("/restart") || xabar.equals("🔄 Qayta boshlash")) {
+                // 1. Agar foydalanuvchi holati (state) saqlanayotgan bo'lsa, uni tozalaymiz:
+                // userStates.remove(chatId);
+
+                // 2. Boshlang'ich salomlashish va menyuni qayta yuboramiz:
+                javob.setText("Bot qayta ishga tushirildi! Bosh menyudasiz.");
+            }
+
         }
     }
 }
