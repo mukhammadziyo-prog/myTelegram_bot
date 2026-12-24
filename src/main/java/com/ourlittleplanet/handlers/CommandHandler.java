@@ -1,19 +1,27 @@
 package com.ourlittleplanet.handlers;
 
 import com.ourlittleplanet.keyboards.MainMenu;
+import com.ourlittleplanet.model.AppUser;
+import com.ourlittleplanet.services.UserRegistrationService;
+
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Optional;
 
 public class CommandHandler {
 
     private final MenuHandler menuHandler;
+    private final UserRegistrationService registrationService;
 
-    public CommandHandler() {
+    public CommandHandler(UserRegistrationService registrationService) {
         this.menuHandler = new MenuHandler();
+        this.registrationService = registrationService;
     }
 
-    public SendMessage handle(String text, String chatId) {
+    public SendMessage handle(String text, String chatId, long telegramId) {
 
         String command = text.trim().toLowerCase(Locale.ROOT);
 
@@ -25,14 +33,17 @@ public class CommandHandler {
 
             case "/start":
             case "/restart":
-                return createWelcomeMessage(chatId);
+                return createWelcomeMessage(chatId, telegramId);
 
             case "/help":
                 return createHelpMessage(chatId);
 
             default:
-                SendMessage menuResponse =
-                        menuHandler.handle(text, chatId);
+                if (text.trim().equals("🌍 My Planet")) {
+                    return createProfileMessage(chatId, telegramId);
+                }
+
+                SendMessage menuResponse = menuHandler.handle(text, chatId);
 
                 if (menuResponse != null) {
                     return menuResponse;
@@ -42,15 +53,20 @@ public class CommandHandler {
         }
     }
 
-    private SendMessage createWelcomeMessage(String chatId) {
+    private SendMessage createWelcomeMessage(String chatId, long telegramId) {
+
+        String firstName = registrationService.findUser(telegramId)
+                .map(AppUser::firstName)
+                .filter(name -> !name.isBlank())
+                .orElse("Friend");
 
         SendMessage message = new SendMessage();
         message.setChatId(chatId);
 
         message.setText(
-                "🌍 Welcome to Our Little Planet!\n\n" +
-                        "Small actions can make a big difference.\n" +
-                        "Let's make our planet a better place together!"
+                "🌍 Welcome to Our Little Planet, " + firstName + "!\n\n" +
+                        "Your journey towards a greener planet starts here.\n" +
+                        "Small actions can make a big difference!"
         );
 
         message.setReplyMarkup(MainMenu.createMainMenu(
@@ -61,6 +77,53 @@ public class CommandHandler {
                 "🌎 Leaderboard",
                 "⚙️ Settings"
         ));
+
+        return message;
+    }
+
+    private SendMessage createProfileMessage(String chatId, long telegramId) {
+
+        Optional<AppUser> optionalUser =
+                registrationService.findUser(telegramId);
+
+        SendMessage message = new SendMessage();
+        message.setChatId(chatId);
+
+        if (optionalUser.isEmpty()) {
+            message.setText("Your profile was not found. Please use /start.");
+            return message;
+        }
+
+        AppUser user = optionalUser.get();
+
+        String fullName = user.firstName();
+
+        if (user.lastName() != null && !user.lastName().isBlank()) {
+            fullName += " " + user.lastName();
+        }
+
+        String username = user.username() == null
+                ? "Not provided"
+                : "@" + user.username();
+
+        String language = user.languageCode() == null
+                ? "Unknown"
+                : user.languageCode();
+
+        String registrationDate = DateTimeFormatter
+                .ofPattern("dd.MM.yyyy HH:mm")
+                .withZone(ZoneId.systemDefault())
+                .format(user.registeredAt());
+
+        message.setText(
+                "🌍 MY PLANET — YOUR PROFILE\n\n" +
+                        "👤 Name: " + fullName + "\n" +
+                        "🆔 Telegram ID: " + user.telegramId() + "\n" +
+                        "📱 Username: " + username + "\n" +
+                        "🌐 Language: " + language + "\n" +
+                        "📅 Joined: " + registrationDate + "\n\n" +
+                        "Your eco journey starts with small actions!"
+        );
 
         return message;
     }
