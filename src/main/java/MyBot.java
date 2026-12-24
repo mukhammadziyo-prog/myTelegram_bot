@@ -44,7 +44,6 @@ public class MyBot extends TelegramLongPollingBot {
                 // 2. Boshlang'ich salomlashish va menyuni qayta yuboramiz:
                 javob.setText("Bot qayta ishga tushirildi! Bosh menyudasiz.");
             }
-
         }
     }
 }
