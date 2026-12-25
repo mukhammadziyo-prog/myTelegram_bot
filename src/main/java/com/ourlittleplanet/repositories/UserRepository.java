@@ -11,5 +11,6 @@ public interface UserRepository {
 
     boolean updateProfile(AppUser user);
 
+
     Optional<AppUser> findByTelegramId(long telegramId);
 }
