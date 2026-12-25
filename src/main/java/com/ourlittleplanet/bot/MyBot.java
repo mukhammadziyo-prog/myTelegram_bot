@@ -65,13 +65,21 @@ public class MyBot extends TelegramLongPollingBot {
                     registrationService.registerIfAbsent(telegramUser);
 
             if (isNewUser) {
+
                 System.out.println(
                         "New user registered: " + telegramUser.getId()
                 );
+
             } else {
-                System.out.println(
-                        "User already exists: " + telegramUser.getId()
-                );
+
+                boolean profileUpdated =
+                        registrationService.updateProfile(telegramUser);
+
+                if (profileUpdated) {
+                    System.out.println(
+                            "User profile updated: " + telegramUser.getId()
+                    );
+                }
             }
 
             String text = update.getMessage().getText();
