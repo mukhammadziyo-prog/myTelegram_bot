@@ -35,37 +35,61 @@ public class MyBot extends TelegramLongPollingBot {
     @Override
     public void onUpdateReceived(Update update) {
 
+        System.out.println("========== UPDATE RECEIVED ==========");
+
+        if (update == null) {
+            System.out.println("Update is NULL");
+            return;
+        }
+
+        System.out.println("Update ID: " + update.getUpdateId());
+
         if (!update.hasMessage()) {
+            System.out.println("Update has no message");
             return;
         }
 
         if (!update.getMessage().hasText()) {
+            System.out.println("Message has no text");
             return;
         }
 
         var telegramUser = update.getMessage().getFrom();
 
-        boolean isNewUser =
-                registrationService.registerIfAbsent(telegramUser);
-
-        if (isNewUser) {
-            System.out.println(
-                    "New user registered: " + telegramUser.getId()
-            );
-        }
-
-        String text = update.getMessage().getText();
-        String chatId = update.getMessage().getChatId().toString();
-        long telegramId = telegramUser.getId();
-
-        SendMessage response =
-                commandHandler.handle(text, chatId, telegramId);
+        System.out.println("Message: " + update.getMessage().getText());
+        System.out.println("Telegram User ID: " + telegramUser.getId());
 
         try {
+
+            boolean isNewUser =
+                    registrationService.registerIfAbsent(telegramUser);
+
+            if (isNewUser) {
+                System.out.println(
+                        "New user registered: " + telegramUser.getId()
+                );
+            } else {
+                System.out.println(
+                        "User already exists: " + telegramUser.getId()
+                );
+            }
+
+            String text = update.getMessage().getText();
+            String chatId = update.getMessage().getChatId().toString();
+            long telegramId = telegramUser.getId();
+
+            SendMessage response =
+                    commandHandler.handle(text, chatId, telegramId);
+
+            System.out.println("Response prepared successfully.");
+
             execute(response);
-        } catch (TelegramApiException e) {
-            System.err.println("Failed to send Telegram message:");
+
+            System.out.println("Response sent successfully.");
+
+        } catch (Exception e) {
+
+            System.err.println("ERROR WHILE PROCESSING UPDATE:");
             e.printStackTrace();
         }
-    }
-}
+    }}
