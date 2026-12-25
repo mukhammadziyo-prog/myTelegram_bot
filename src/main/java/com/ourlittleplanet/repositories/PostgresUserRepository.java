@@ -46,6 +46,38 @@ public class PostgresUserRepository implements UserRepository {
     }
 
     @Override
+    public boolean updateProfile(AppUser user) {
+
+        String sql = """
+            UPDATE app_users
+            SET
+                first_name = ?,
+                last_name = ?,
+                username = ?,
+                language_code = ?
+            WHERE telegram_id = ?
+            """;
+
+        try (
+                Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)
+        ) {
+            statement.setString(1, user.firstName());
+            statement.setString(2, user.lastName());
+            statement.setString(3, user.username());
+            statement.setString(4, user.languageCode());
+            statement.setLong(5, user.telegramId());
+
+            return statement.executeUpdate() == 1;
+
+        } catch (SQLException e) {
+            throw new RuntimeException(
+                    "Failed to update user profile in PostgreSQL", e
+            );
+        }
+    }
+
+    @Override
     public Optional<AppUser> findByTelegramId(long telegramId) {
 
         String sql = """

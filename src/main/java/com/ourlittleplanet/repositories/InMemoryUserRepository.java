@@ -20,4 +20,12 @@ public class InMemoryUserRepository implements UserRepository {
     public Optional<AppUser> findByTelegramId(long telegramId) {
         return Optional.ofNullable(users.get(telegramId));
     }
+
+    @Override
+    public boolean updateProfile(AppUser user){
+        if(user == null){
+            return false;
+        }
+        return users.replace(user.telegramId(), user)!= null;
+    }
 }
