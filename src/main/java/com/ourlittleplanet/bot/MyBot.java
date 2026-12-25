@@ -1,7 +1,7 @@
 package com.ourlittleplanet.bot;
 
 import com.ourlittleplanet.handlers.CommandHandler;
-import com.ourlittleplanet.repositories.InMemoryUserRepository;
+import com.ourlittleplanet.repositories.PostgresUserRepository;
 import com.ourlittleplanet.repositories.UserRepository;
 import com.ourlittleplanet.services.UserRegistrationService;
 
@@ -16,14 +16,10 @@ public class MyBot extends TelegramLongPollingBot {
     private final UserRegistrationService registrationService;
 
     public MyBot() {
+        UserRepository userRepository = new PostgresUserRepository();
 
-        UserRepository userRepository = new InMemoryUserRepository();
-
-        this.registrationService =
-                new UserRegistrationService(userRepository);
-
-        this.commandHandler =
-                new CommandHandler(registrationService);
+        this.registrationService = new UserRegistrationService(userRepository);
+        this.commandHandler = new CommandHandler(registrationService);
     }
 
     @Override
