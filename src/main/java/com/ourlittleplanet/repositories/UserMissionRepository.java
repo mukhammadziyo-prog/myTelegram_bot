@@ -13,11 +13,20 @@ public interface UserMissionRepository {
 
     boolean assignIfAbsent(long telegramId, long dailyMissionId);
 
-    Optional<UserMission> findById(long id);
+    Optional<UserMission> findById(
+            long telegramId,
+            long userMissionId
+    );
 
     List<UserMission> findAllByTelegramId(long telegramId);
 
-    boolean completeIfAssigned(long userMissionId);
+    boolean completeIfAssigned(
+            long telegramId,
+            long userMissionId
+    );
 
-    boolean skipIfAssigned(long userMissionId);
+    boolean skipIfAssigned(
+            long telegramId,
+            long userMissionId
+    );
 }

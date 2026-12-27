@@ -51,20 +51,26 @@ public class PostgresUserMissionRepository
         }
     }
 
+
     @Override
-    public Optional<UserMission> findById(long id) {
+    public Optional<UserMission> findById(
+            long telegramId,
+            long userMissionId
+    ) {
 
         String sql = """
-                SELECT id, telegram_id, daily_mission_id,
-                       status, points_awarded, assigned_at, completed_at
-                FROM user_missions
-                WHERE id = ?
-                """;
+            SELECT id, telegram_id, daily_mission_id,
+                   status, points_awarded, assigned_at, completed_at
+            FROM user_missions
+            WHERE telegram_id = ?
+              AND id = ?
+            """;
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setLong(1, id);
+            statement.setLong(1, telegramId);
+            statement.setLong(2, userMissionId);
 
             try (ResultSet resultSet = statement.executeQuery()) {
 
@@ -81,6 +87,7 @@ public class PostgresUserMissionRepository
             );
         }
     }
+
 
     @Override
     public List<UserMission> findAllByTelegramId(long telegramId) {
@@ -116,27 +123,33 @@ public class PostgresUserMissionRepository
         }
     }
 
+
     @Override
-    public boolean completeIfAssigned(long userMissionId) {
+    public boolean completeIfAssigned(
+            long telegramId,
+            long userMissionId
+    ) {
 
         String sql = """
-                UPDATE user_missions AS um
-                SET
-                    status = 'completed',
-                    points_awarded = m.points,
-                    completed_at = CURRENT_TIMESTAMP
-                FROM daily_missions AS dm
-                JOIN missions AS m
-                    ON m.id = dm.mission_id
-                WHERE um.daily_mission_id = dm.id
-                  AND um.id = ?
-                  AND um.status = 'assigned'
-                """;
+            UPDATE user_missions AS um
+            SET
+                status = 'completed',
+                points_awarded = m.points,
+                completed_at = CURRENT_TIMESTAMP
+            FROM daily_missions AS dm
+            JOIN missions AS m
+                ON m.id = dm.mission_id
+            WHERE um.daily_mission_id = dm.id
+              AND um.telegram_id = ?
+              AND um.id = ?
+              AND um.status = 'assigned'
+            """;
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setLong(1, userMissionId);
+            statement.setLong(1, telegramId);
+            statement.setLong(2, userMissionId);
 
             return statement.executeUpdate() == 1;
 
@@ -147,20 +160,27 @@ public class PostgresUserMissionRepository
         }
     }
 
+
+
     @Override
-    public boolean skipIfAssigned(long userMissionId) {
+    public boolean skipIfAssigned(
+            long telegramId,
+            long userMissionId
+    ) {
 
         String sql = """
-                UPDATE user_missions
-                SET status = 'skipped'
-                WHERE id = ?
-                  AND status = 'assigned'
-                """;
+            UPDATE user_missions
+            SET status = 'skipped'
+            WHERE telegram_id = ?
+              AND id = ?
+              AND status = 'assigned'
+            """;
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setLong(1, userMissionId);
+            statement.setLong(1, telegramId);
+            statement.setLong(2, userMissionId);
 
             return statement.executeUpdate() == 1;
 
@@ -170,6 +190,7 @@ public class PostgresUserMissionRepository
             );
         }
     }
+
 
     private UserMission mapUserMission(ResultSet resultSet)
             throws SQLException {
