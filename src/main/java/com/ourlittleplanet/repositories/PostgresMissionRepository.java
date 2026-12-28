@@ -1,6 +1,7 @@
 
 package com.ourlittleplanet.repositories;
 
+import com.ourlittleplanet.database.ConnectionProvider;
 import com.ourlittleplanet.database.DatabaseConnection;
 import com.ourlittleplanet.model.Mission;
 
@@ -18,6 +19,28 @@ import java.util.Optional;
  */
 public class PostgresMissionRepository implements MissionRepository {
 
+    private final ConnectionProvider connectionProvider;
+
+    /**
+     * Default constructor for the production application.
+     */
+    public PostgresMissionRepository() {
+        this(DatabaseConnection::getConnection);
+    }
+
+    /**
+     * Constructor for dependency injection.
+     */
+    public PostgresMissionRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "ConnectionProvider cannot be null"
+            );
+        }
+
+        this.connectionProvider = connectionProvider;
+    }
+
     @Override
     public Optional<Mission> findById(long id) {
 
@@ -27,7 +50,7 @@ public class PostgresMissionRepository implements MissionRepository {
                 WHERE id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, id);
@@ -60,7 +83,7 @@ public class PostgresMissionRepository implements MissionRepository {
 
         List<Mission> missions = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet resultSet = statement.executeQuery()) {
 
