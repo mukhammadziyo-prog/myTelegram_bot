@@ -37,20 +37,11 @@ public class UserRegistrationService {
         return userRepository.findByTelegramId(telegramId);
     }
 
-    public boolean updateProfile(User telegramUser) {
 
+    public boolean updateProfile(User telegramUser) {
         if (telegramUser == null) {
             return false;
         }
-
-        Optional<AppUser> existingUser =
-                userRepository.findByTelegramId(telegramUser.getId());
-
-        if (existingUser.isEmpty()) {
-            return false;
-        }
-
-        AppUser currentUser = existingUser.get();
 
         AppUser updatedUser = new AppUser(
                 telegramUser.getId(),
@@ -58,27 +49,10 @@ public class UserRegistrationService {
                 telegramUser.getLastName(),
                 telegramUser.getUserName(),
                 telegramUser.getLanguageCode(),
-                currentUser.registeredAt()
+                Instant.now()
         );
-
-        boolean profileChanged =
-                !java.util.Objects.equals(
-                        currentUser.firstName(), updatedUser.firstName()
-                ) ||
-                        !java.util.Objects.equals(
-                                currentUser.lastName(), updatedUser.lastName()
-                        ) ||
-                        !java.util.Objects.equals(
-                                currentUser.username(), updatedUser.username()
-                        ) ||
-                        !java.util.Objects.equals(
-                                currentUser.languageCode(), updatedUser.languageCode()
-                        );
-
-        if (!profileChanged) {
-            return false;
-        }
 
         return userRepository.updateProfile(updatedUser);
     }
+
 }

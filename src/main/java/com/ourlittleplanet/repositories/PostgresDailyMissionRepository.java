@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Objects;
 
 /**
  * PostgreSQL implementation of DailyMissionRepository.
@@ -137,6 +138,37 @@ public class PostgresDailyMissionRepository
         }
     }
 
+
+    @Override
+    public boolean createIfAbsent(long missionId, LocalDate date) {
+        if (missionId <= 0) {
+            throw new IllegalArgumentException("Mission ID must be positive");
+        }
+
+        Objects.requireNonNull(date, "Date cannot be null");
+
+        String sql = """
+            INSERT INTO daily_missions (mission_id, mission_date)
+            VALUES (?, ?)
+            ON CONFLICT (mission_id, mission_date) DO NOTHING
+            """;
+
+        try (Connection connection = connectionProvider.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, missionId);
+            statement.setObject(2, date);
+
+            return statement.executeUpdate() == 1;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Failed to create daily mission", e
+            );
+        }
+    }
+
+
     private DailyMission mapDailyMission(ResultSet resultSet)
             throws SQLException {
 
@@ -147,6 +179,12 @@ public class PostgresDailyMissionRepository
                 resultSet.getLong("mission_id"),
                 resultSet.getObject("mission_date", LocalDate.class),
                 createdAt.toInstant()
+
         );
+
+
     }
+
+
+
 }

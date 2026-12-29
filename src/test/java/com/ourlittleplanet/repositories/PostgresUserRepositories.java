@@ -1,7 +1,8 @@
 
 package com.ourlittleplanet.repositories;
 
-import com.ourlittleplanet.database.DatabaseConnection;
+import com.ourlittleplanet.database.ConnectionProvider;
+import com.ourlittleplanet.database.TestDatabaseConnectionProvider;
 import com.ourlittleplanet.model.AppUser;
 import org.junit.jupiter.api.Test;
 
@@ -10,17 +11,44 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PostgresUserRepositoryTest {
 
+    private ConnectionProvider createConnectionProvider() {
+        return new TestDatabaseConnectionProvider();
+    }
+
+    private long generateTelegramId() {
+        return 7_000_000_000L
+                + System.currentTimeMillis()
+                + ThreadLocalRandom.current().nextInt(1_000_000);
+    }
+
+    private void deleteTestUser(ConnectionProvider provider, long telegramId)
+            throws SQLException {
+
+        try (
+                Connection connection = provider.getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        "DELETE FROM app_users WHERE telegram_id = ?"
+                )
+        ) {
+            statement.setLong(1, telegramId);
+            statement.executeUpdate();
+        }
+    }
+
     @Test
     void shouldSaveFindAndAvoidDuplicateUsers() throws SQLException {
 
-        PostgresUserRepository repository = new PostgresUserRepository();
+        ConnectionProvider provider = createConnectionProvider();
+        PostgresUserRepository repository =
+                new PostgresUserRepository(provider);
 
-        long telegramId = 7_000_000_000L + System.currentTimeMillis();
+        long telegramId = generateTelegramId();
 
         AppUser user = new AppUser(
                 telegramId,
@@ -32,14 +60,12 @@ class PostgresUserRepositoryTest {
         );
 
         try {
-            // 1. Yangi foydalanuvchini saqlash
             assertTrue(repository.saveIfAbsent(user));
 
-            // 2. Xuddi shu foydalanuvchini takroran saqlamaslik
             assertFalse(repository.saveIfAbsent(user));
 
-            // 3. Telegram ID orqali foydalanuvchini topish
-            Optional<AppUser> result = repository.findByTelegramId(telegramId);
+            Optional<AppUser> result =
+                    repository.findByTelegramId(telegramId);
 
             assertTrue(result.isPresent());
 
@@ -53,15 +79,89 @@ class PostgresUserRepositoryTest {
             assertNotNull(savedUser.registeredAt());
 
         } finally {
-            // Test ma'lumotini database'dan o'chirish
-            try (Connection connection = DatabaseConnection.getConnection();
-                 PreparedStatement statement = connection.prepareStatement(
-                         "DELETE FROM app_users WHERE telegram_id = ?"
-                 )) {
-
-                statement.setLong(1, telegramId);
-                statement.executeUpdate();
-            }
+            deleteTestUser(provider, telegramId);
         }
+    }
+
+    @Test
+    void shouldUpdateExistingUserProfile() throws SQLException {
+
+        ConnectionProvider provider = createConnectionProvider();
+        PostgresUserRepository repository =
+                new PostgresUserRepository(provider);
+
+        long telegramId = generateTelegramId();
+
+        AppUser originalUser = new AppUser(
+                telegramId,
+                "Original",
+                "Name",
+                "old_username",
+                "en",
+                Instant.now()
+        );
+
+        AppUser updatedUser = new AppUser(
+                telegramId,
+                "Updated",
+                "Profile",
+                "new_username",
+                "uz",
+                Instant.now()
+        );
+
+        try {
+            // 1. Avval foydalanuvchini yaratamiz.
+            assertTrue(repository.saveIfAbsent(originalUser));
+
+            // 2. Database'dagi dastlabki ma'lumotni olamiz.
+            AppUser beforeUpdate = repository
+                    .findByTelegramId(telegramId)
+                    .orElseThrow();
+
+            // 3. Profilni yangilaymiz.
+            assertTrue(repository.updateProfile(updatedUser));
+
+            // 4. Yangilangan ma'lumotlarni qayta o'qiymiz.
+            AppUser afterUpdate = repository
+                    .findByTelegramId(telegramId)
+                    .orElseThrow();
+
+            assertEquals(telegramId, afterUpdate.telegramId());
+            assertEquals("Updated", afterUpdate.firstName());
+            assertEquals("Profile", afterUpdate.lastName());
+            assertEquals("new_username", afterUpdate.username());
+            assertEquals("uz", afterUpdate.languageCode());
+
+            // Ro'yxatdan o'tgan vaqt o'zgarmasligi kerak.
+            assertEquals(
+                    beforeUpdate.registeredAt(),
+                    afterUpdate.registeredAt()
+            );
+
+        } finally {
+            deleteTestUser(provider, telegramId);
+        }
+    }
+
+    @Test
+    void shouldReturnFalseWhenUpdatingNonExistingUser() {
+
+        ConnectionProvider provider = createConnectionProvider();
+        PostgresUserRepository repository =
+                new PostgresUserRepository(provider);
+
+        long telegramId = generateTelegramId();
+
+        AppUser user = new AppUser(
+                telegramId,
+                "Unknown",
+                "User",
+                "unknown_user",
+                "en",
+                Instant.now()
+        );
+
+        assertFalse(repository.updateProfile(user));
     }
 }

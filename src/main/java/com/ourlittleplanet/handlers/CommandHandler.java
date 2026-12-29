@@ -15,14 +15,36 @@ public class CommandHandler {
 
     private final MenuHandler menuHandler;
     private final UserRegistrationService registrationService;
+    private final DailyMissionHandler dailyMissionHandler;
 
-    public CommandHandler(UserRegistrationService registrationService) {
+    public CommandHandler(
+            UserRegistrationService registrationService,
+            DailyMissionHandler dailyMissionHandler
+    ) {
         this.menuHandler = new MenuHandler();
         this.registrationService = registrationService;
+        this.dailyMissionHandler = dailyMissionHandler;
     }
 
-    public SendMessage handle(String text, String chatId, long telegramId) {
+    // Backward-compatible constructor.
+    public CommandHandler(UserRegistrationService registrationService) {
+        this(registrationService, null);
+    }
 
+    public SendMessage handle(
+            String text,
+            String chatId,
+            long telegramId
+    ) {
+        return handle(text, chatId, telegramId, "en");
+    }
+
+    public SendMessage handle(
+            String text,
+            String chatId,
+            long telegramId,
+            String languageCode
+    ) {
         String command = text.trim().toLowerCase(Locale.ROOT);
 
         if (command.contains("@")) {
@@ -30,7 +52,6 @@ public class CommandHandler {
         }
 
         switch (command) {
-
             case "/start":
             case "/restart":
                 return createWelcomeMessage(chatId, telegramId);
@@ -43,7 +64,20 @@ public class CommandHandler {
                     return createProfileMessage(chatId, telegramId);
                 }
 
-                SendMessage menuResponse = menuHandler.handle(text, chatId);
+                if (text.trim().equals("🌱 Daily Mission")) {
+                    if (dailyMissionHandler == null) {
+                        return createUnavailableMessage(chatId);
+                    }
+
+                    return dailyMissionHandler.createDailyMissionMessage(
+                            chatId,
+                            telegramId,
+                            languageCode
+                    );
+                }
+
+                SendMessage menuResponse =
+                        menuHandler.handle(text, chatId);
 
                 if (menuResponse != null) {
                     return menuResponse;
@@ -53,8 +87,10 @@ public class CommandHandler {
         }
     }
 
-    private SendMessage createWelcomeMessage(String chatId, long telegramId) {
-
+    private SendMessage createWelcomeMessage(
+            String chatId,
+            long telegramId
+    ) {
         String firstName = registrationService.findUser(telegramId)
                 .map(AppUser::firstName)
                 .filter(name -> !name.isBlank())
@@ -81,8 +117,10 @@ public class CommandHandler {
         return message;
     }
 
-    private SendMessage createProfileMessage(String chatId, long telegramId) {
-
+    private SendMessage createProfileMessage(
+            String chatId,
+            long telegramId
+    ) {
         Optional<AppUser> optionalUser =
                 registrationService.findUser(telegramId);
 
@@ -90,7 +128,9 @@ public class CommandHandler {
         message.setChatId(chatId);
 
         if (optionalUser.isEmpty()) {
-            message.setText("Your profile was not found. Please use /start.");
+            message.setText(
+                    "Your profile was not found. Please use /start."
+            );
             return message;
         }
 
@@ -112,7 +152,7 @@ public class CommandHandler {
 
         String registrationDate = DateTimeFormatter
                 .ofPattern("dd.MM.yyyy HH:mm")
-                .withZone(ZoneId.systemDefault())
+                .withZone(ZoneId.of("Asia/Tashkent"))
                 .format(user.registeredAt());
 
         message.setText(
@@ -129,7 +169,6 @@ public class CommandHandler {
     }
 
     private SendMessage createHelpMessage(String chatId) {
-
         SendMessage message = new SendMessage();
         message.setChatId(chatId);
 
@@ -144,7 +183,6 @@ public class CommandHandler {
     }
 
     private SendMessage createUnknownMessage(String chatId) {
-
         SendMessage message = new SendMessage();
         message.setChatId(chatId);
 
@@ -153,6 +191,15 @@ public class CommandHandler {
                         "Please use /help or choose an option from the menu."
         );
 
+        return message;
+    }
+
+    private SendMessage createUnavailableMessage(String chatId) {
+        SendMessage message = new SendMessage();
+        message.setChatId(chatId);
+        message.setText(
+                "Daily Missions are temporarily unavailable. Please try again later."
+        );
         return message;
     }
 }

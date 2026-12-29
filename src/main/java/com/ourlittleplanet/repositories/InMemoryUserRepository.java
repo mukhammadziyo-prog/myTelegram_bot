@@ -1,10 +1,13 @@
+
 package com.ourlittleplanet.repositories;
 
 import com.ourlittleplanet.model.AppUser;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class InMemoryUserRepository implements UserRepository {
 
@@ -13,6 +16,8 @@ public class InMemoryUserRepository implements UserRepository {
 
     @Override
     public boolean saveIfAbsent(AppUser user) {
+        Objects.requireNonNull(user, "AppUser must not be null");
+
         return users.putIfAbsent(user.telegramId(), user) == null;
     }
 
@@ -22,10 +27,40 @@ public class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
-    public boolean updateProfile(AppUser user){
-        if(user == null){
+    public boolean updateProfile(AppUser user) {
+        if (user == null) {
             return false;
         }
-        return users.replace(user.telegramId(), user)!= null;
+
+        AtomicBoolean changed = new AtomicBoolean(false);
+
+        users.computeIfPresent(
+                user.telegramId(),
+                (telegramId, existingUser) -> {
+
+                    boolean profileChanged =
+                            !Objects.equals(existingUser.firstName(), user.firstName())
+                                    || !Objects.equals(existingUser.lastName(), user.lastName())
+                                    || !Objects.equals(existingUser.username(), user.username())
+                                    || !Objects.equals(existingUser.languageCode(), user.languageCode());
+
+                    if (!profileChanged) {
+                        return existingUser;
+                    }
+
+                    changed.set(true);
+
+                    return new AppUser(
+                            user.telegramId(),
+                            user.firstName(),
+                            user.lastName(),
+                            user.username(),
+                            user.languageCode(),
+                            existingUser.registeredAt()
+                    );
+                }
+        );
+
+        return changed.get();
     }
 }
