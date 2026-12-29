@@ -1,6 +1,7 @@
 
 package com.ourlittleplanet.repositories;
 
+import com.ourlittleplanet.database.ConnectionProvider;
 import com.ourlittleplanet.database.DatabaseConnection;
 import com.ourlittleplanet.model.DailyMission;
 
@@ -20,6 +21,24 @@ import java.util.Optional;
 public class PostgresDailyMissionRepository
         implements DailyMissionRepository {
 
+    private final ConnectionProvider connectionProvider;
+
+    public PostgresDailyMissionRepository() {
+        this(DatabaseConnection::getConnection);
+    }
+
+    public PostgresDailyMissionRepository(
+            ConnectionProvider connectionProvider
+    ) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "ConnectionProvider cannot be null"
+            );
+        }
+
+        this.connectionProvider = connectionProvider;
+    }
+
     @Override
     public Optional<DailyMission> findById(long id) {
 
@@ -29,7 +48,7 @@ public class PostgresDailyMissionRepository
                 WHERE id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, id);
@@ -62,7 +81,7 @@ public class PostgresDailyMissionRepository
 
         List<DailyMission> dailyMissions = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setObject(1, date);
@@ -96,7 +115,7 @@ public class PostgresDailyMissionRepository
                   AND mission_date = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, missionId);

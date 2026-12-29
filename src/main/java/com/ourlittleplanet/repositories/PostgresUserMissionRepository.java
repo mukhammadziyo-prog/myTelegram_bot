@@ -1,6 +1,7 @@
 
 package com.ourlittleplanet.repositories;
 
+import com.ourlittleplanet.database.ConnectionProvider;
 import com.ourlittleplanet.database.DatabaseConnection;
 import com.ourlittleplanet.model.MissionStatus;
 import com.ourlittleplanet.model.UserMission;
@@ -20,6 +21,30 @@ import java.util.Optional;
 public class PostgresUserMissionRepository
         implements UserMissionRepository {
 
+    private final ConnectionProvider connectionProvider;
+
+    /**
+     * Default constructor for the production application.
+     */
+    public PostgresUserMissionRepository() {
+        this(DatabaseConnection::getConnection);
+    }
+
+    /**
+     * Constructor for dependency injection.
+     */
+    public PostgresUserMissionRepository(
+            ConnectionProvider connectionProvider
+    ) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "ConnectionProvider cannot be null"
+            );
+        }
+
+        this.connectionProvider = connectionProvider;
+    }
+
     @Override
     public boolean assignIfAbsent(
             long telegramId,
@@ -36,7 +61,7 @@ public class PostgresUserMissionRepository
                 DO NOTHING
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, telegramId);
@@ -51,7 +76,6 @@ public class PostgresUserMissionRepository
         }
     }
 
-
     @Override
     public Optional<UserMission> findById(
             long telegramId,
@@ -59,14 +83,14 @@ public class PostgresUserMissionRepository
     ) {
 
         String sql = """
-            SELECT id, telegram_id, daily_mission_id,
-                   status, points_awarded, assigned_at, completed_at
-            FROM user_missions
-            WHERE telegram_id = ?
-              AND id = ?
-            """;
+                SELECT id, telegram_id, daily_mission_id,
+                       status, points_awarded, assigned_at, completed_at
+                FROM user_missions
+                WHERE telegram_id = ?
+                  AND id = ?
+                """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, telegramId);
@@ -88,7 +112,6 @@ public class PostgresUserMissionRepository
         }
     }
 
-
     @Override
     public List<UserMission> findAllByTelegramId(long telegramId) {
 
@@ -102,7 +125,7 @@ public class PostgresUserMissionRepository
 
         List<UserMission> userMissions = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, telegramId);
@@ -123,7 +146,6 @@ public class PostgresUserMissionRepository
         }
     }
 
-
     @Override
     public boolean completeIfAssigned(
             long telegramId,
@@ -131,21 +153,21 @@ public class PostgresUserMissionRepository
     ) {
 
         String sql = """
-            UPDATE user_missions AS um
-            SET
-                status = 'completed',
-                points_awarded = m.points,
-                completed_at = CURRENT_TIMESTAMP
-            FROM daily_missions AS dm
-            JOIN missions AS m
-                ON m.id = dm.mission_id
-            WHERE um.daily_mission_id = dm.id
-              AND um.telegram_id = ?
-              AND um.id = ?
-              AND um.status = 'assigned'
-            """;
+                UPDATE user_missions AS um
+                SET
+                    status = 'completed',
+                    points_awarded = m.points,
+                    completed_at = CURRENT_TIMESTAMP
+                FROM daily_missions AS dm
+                JOIN missions AS m
+                    ON m.id = dm.mission_id
+                WHERE um.daily_mission_id = dm.id
+                  AND um.telegram_id = ?
+                  AND um.id = ?
+                  AND um.status = 'assigned'
+                """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, telegramId);
@@ -160,8 +182,6 @@ public class PostgresUserMissionRepository
         }
     }
 
-
-
     @Override
     public boolean skipIfAssigned(
             long telegramId,
@@ -169,14 +189,14 @@ public class PostgresUserMissionRepository
     ) {
 
         String sql = """
-            UPDATE user_missions
-            SET status = 'skipped'
-            WHERE telegram_id = ?
-              AND id = ?
-              AND status = 'assigned'
-            """;
+                UPDATE user_missions
+                SET status = 'skipped'
+                WHERE telegram_id = ?
+                  AND id = ?
+                  AND status = 'assigned'
+                """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, telegramId);
@@ -190,7 +210,6 @@ public class PostgresUserMissionRepository
             );
         }
     }
-
 
     private UserMission mapUserMission(ResultSet resultSet)
             throws SQLException {

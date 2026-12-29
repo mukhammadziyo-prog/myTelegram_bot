@@ -1,6 +1,7 @@
 
 package com.ourlittleplanet.repositories;
 
+import com.ourlittleplanet.database.ConnectionProvider;
 import com.ourlittleplanet.database.DatabaseConnection;
 import com.ourlittleplanet.model.MissionTranslation;
 
@@ -18,6 +19,24 @@ import java.util.Optional;
 public class PostgresMissionTranslationRepository
         implements MissionTranslationRepository {
 
+    private final ConnectionProvider connectionProvider;
+
+    public PostgresMissionTranslationRepository() {
+        this(DatabaseConnection::getConnection);
+    }
+
+    public PostgresMissionTranslationRepository(
+            ConnectionProvider connectionProvider
+    ) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "ConnectionProvider cannot be null"
+            );
+        }
+
+        this.connectionProvider = connectionProvider;
+    }
+
     @Override
     public Optional<MissionTranslation> findByMissionIdAndLanguage(
             long missionId,
@@ -31,7 +50,7 @@ public class PostgresMissionTranslationRepository
                   AND language_code = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, missionId);
@@ -65,7 +84,7 @@ public class PostgresMissionTranslationRepository
 
         List<MissionTranslation> translations = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, missionId);
