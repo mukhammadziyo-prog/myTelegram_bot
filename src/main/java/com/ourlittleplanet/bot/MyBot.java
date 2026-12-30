@@ -1,3 +1,4 @@
+
 package com.ourlittleplanet.bot;
 
 import com.ourlittleplanet.handlers.CommandHandler;
@@ -8,17 +9,20 @@ import com.ourlittleplanet.repositories.PostgresMissionRepository;
 import com.ourlittleplanet.repositories.PostgresMissionTranslationRepository;
 import com.ourlittleplanet.repositories.PostgresDailyMissionRepository;
 import com.ourlittleplanet.repositories.PostgresUserMissionRepository;
+import com.ourlittleplanet.repositories.PostgresUserStatisticsRepository;
 
 import com.ourlittleplanet.repositories.UserRepository;
 import com.ourlittleplanet.repositories.MissionRepository;
 import com.ourlittleplanet.repositories.MissionTranslationRepository;
 import com.ourlittleplanet.repositories.DailyMissionRepository;
 import com.ourlittleplanet.repositories.UserMissionRepository;
+import com.ourlittleplanet.repositories.UserStatisticsRepository;
 
 import com.ourlittleplanet.services.UserRegistrationService;
 import com.ourlittleplanet.services.DailyMissionGenerationService;
 import com.ourlittleplanet.services.DailyMissionService;
 import com.ourlittleplanet.services.DailyMissionViewService;
+import com.ourlittleplanet.services.UserStatisticsService;
 
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.objects.Update;
@@ -43,6 +47,9 @@ public class MyBot extends TelegramLongPollingBot {
         UserRepository userRepository =
                 new PostgresUserRepository();
 
+        UserStatisticsRepository statisticsRepository =
+                new PostgresUserStatisticsRepository();
+
         // Mission repositories
         MissionRepository missionRepository =
                 new PostgresMissionRepository();
@@ -59,6 +66,9 @@ public class MyBot extends TelegramLongPollingBot {
         // Services
         this.registrationService =
                 new UserRegistrationService(userRepository);
+
+        UserStatisticsService statisticsService =
+                new UserStatisticsService(statisticsRepository);
 
         DailyMissionGenerationService generationService =
                 new DailyMissionGenerationService(
@@ -92,7 +102,8 @@ public class MyBot extends TelegramLongPollingBot {
         this.commandHandler =
                 new CommandHandler(
                         registrationService,
-                        dailyMissionHandler
+                        dailyMissionHandler,
+                        statisticsService
                 );
     }
 
@@ -143,6 +154,7 @@ public class MyBot extends TelegramLongPollingBot {
             }
 
             String text = update.getMessage().getText();
+
             String chatId =
                     update.getMessage().getChatId().toString();
 
