@@ -1,4 +1,3 @@
-
 package com.ourlittleplanet.repositories;
 
 import com.ourlittleplanet.database.ConnectionProvider;
@@ -10,6 +9,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -38,9 +38,10 @@ public class PostgresUserRepository implements UserRepository {
                     first_name,
                     last_name,
                     username,
-                    language_code
+                    language_code,
+                    preferred_language_code
                 )
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT (telegram_id) DO NOTHING
                 """;
 
@@ -53,6 +54,7 @@ public class PostgresUserRepository implements UserRepository {
             statement.setString(3, user.lastName());
             statement.setString(4, user.username());
             statement.setString(5, user.languageCode());
+            statement.setString(6, normalizeLanguage(user.languageCode()));
 
             return statement.executeUpdate() == 1;
 
@@ -150,6 +152,94 @@ public class PostgresUserRepository implements UserRepository {
         } catch (SQLException e) {
             throw new RuntimeException(
                     "Failed to find user in PostgreSQL", e
+            );
+        }
+    }
+
+    @Override
+    public boolean updatePreferredLanguage(
+            long telegramId,
+            String languageCode
+    ) {
+        validateLanguage(languageCode);
+
+        String sql = """
+                UPDATE app_users
+                SET preferred_language_code = ?
+                WHERE telegram_id = ?
+                  AND preferred_language_code IS DISTINCT FROM ?
+                """;
+
+        try (
+                Connection connection = connectionProvider.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)
+        ) {
+            statement.setString(1, languageCode);
+            statement.setLong(2, telegramId);
+            statement.setString(3, languageCode);
+
+            return statement.executeUpdate() == 1;
+
+        } catch (SQLException e) {
+            throw new RuntimeException(
+                    "Failed to update preferred language", e
+            );
+        }
+    }
+
+    @Override
+    public Optional<String> findPreferredLanguageByTelegramId(
+            long telegramId
+    ) {
+        String sql = """
+                SELECT preferred_language_code
+                FROM app_users
+                WHERE telegram_id = ?
+                """;
+
+        try (
+                Connection connection = connectionProvider.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)
+        ) {
+            statement.setLong(1, telegramId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return Optional.empty();
+                }
+
+                return Optional.of(
+                        resultSet.getString("preferred_language_code")
+                );
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException(
+                    "Failed to find preferred language", e
+            );
+        }
+    }
+
+    private static String normalizeLanguage(String languageCode) {
+        if (languageCode == null) {
+            return "en";
+        }
+
+        String normalized = languageCode
+                .toLowerCase(Locale.ROOT)
+                .trim();
+
+        return switch (normalized) {
+            case "uz", "en", "ru" -> normalized;
+            default -> "en";
+        };
+    }
+
+    private static void validateLanguage(String languageCode) {
+        if (languageCode == null
+                || !languageCode.matches("uz|en|ru")) {
+            throw new IllegalArgumentException(
+                    "Language must be one of: uz, en, ru"
             );
         }
     }

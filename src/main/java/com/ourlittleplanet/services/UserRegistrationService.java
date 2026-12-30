@@ -5,6 +5,7 @@ import com.ourlittleplanet.repositories.UserRepository;
 import org.telegram.telegrambots.meta.api.objects.User;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 
 public class UserRegistrationService {
@@ -16,7 +17,6 @@ public class UserRegistrationService {
     }
 
     public boolean registerIfAbsent(User telegramUser) {
-
         if (telegramUser == null) {
             return false;
         }
@@ -37,7 +37,6 @@ public class UserRegistrationService {
         return userRepository.findByTelegramId(telegramId);
     }
 
-
     public boolean updateProfile(User telegramUser) {
         if (telegramUser == null) {
             return false;
@@ -55,4 +54,42 @@ public class UserRegistrationService {
         return userRepository.updateProfile(updatedUser);
     }
 
+    public String getPreferredLanguage(long telegramId) {
+        return userRepository
+                .findPreferredLanguageByTelegramId(telegramId)
+                .orElse("en");
+    }
+
+    public boolean updatePreferredLanguage(
+            long telegramId,
+            String languageCode
+    ) {
+        String normalized = normalizeLanguage(languageCode);
+
+        if (normalized == null) {
+            throw new IllegalArgumentException(
+                    "Supported languages are: uz, en, ru"
+            );
+        }
+
+        return userRepository.updatePreferredLanguage(
+                telegramId,
+                normalized
+        );
+    }
+
+    private String normalizeLanguage(String languageCode) {
+        if (languageCode == null) {
+            return null;
+        }
+
+        String normalized = languageCode
+                .toLowerCase(Locale.ROOT)
+                .trim();
+
+        return switch (normalized) {
+            case "uz", "en", "ru" -> normalized;
+            default -> null;
+        };
+    }
 }

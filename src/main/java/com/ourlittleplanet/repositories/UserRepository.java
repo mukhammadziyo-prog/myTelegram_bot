@@ -1,4 +1,3 @@
-
 package com.ourlittleplanet.repositories;
 
 import com.ourlittleplanet.model.AppUser;
@@ -12,4 +11,8 @@ public interface UserRepository {
     boolean updateProfile(AppUser user);
 
     Optional<AppUser> findByTelegramId(long telegramId);
+
+    boolean updatePreferredLanguage(long telegramId, String languageCode);
+
+    Optional<String> findPreferredLanguageByTelegramId(long telegramId);
 }

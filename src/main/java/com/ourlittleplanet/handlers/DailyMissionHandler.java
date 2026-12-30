@@ -1,7 +1,8 @@
-package com.ourlittleplanet.handlers;
+        package com.ourlittleplanet.handlers;
 
 import com.ourlittleplanet.model.DailyMissionView;
 import com.ourlittleplanet.model.MissionStatus;
+import com.ourlittleplanet.services.BotLocalization;
 import com.ourlittleplanet.services.DailyMissionGenerationService;
 import com.ourlittleplanet.services.DailyMissionService;
 import com.ourlittleplanet.services.DailyMissionViewService;
@@ -14,11 +15,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 public class DailyMissionHandler {
 
-    private static final ZoneId BOT_ZONE = ZoneId.of("Asia/Tashkent");
+    private static final ZoneId BOT_ZONE =
+            ZoneId.of("Asia/Tashkent");
 
     private final DailyMissionGenerationService generationService;
     private final DailyMissionService dailyMissionService;
@@ -29,9 +32,20 @@ public class DailyMissionHandler {
             DailyMissionService dailyMissionService,
             DailyMissionViewService viewService
     ) {
-        this.generationService = Objects.requireNonNull(generationService);
-        this.dailyMissionService = Objects.requireNonNull(dailyMissionService);
-        this.viewService = Objects.requireNonNull(viewService);
+        this.generationService = Objects.requireNonNull(
+                generationService,
+                "DailyMissionGenerationService cannot be null"
+        );
+
+        this.dailyMissionService = Objects.requireNonNull(
+                dailyMissionService,
+                "DailyMissionService cannot be null"
+        );
+
+        this.viewService = Objects.requireNonNull(
+                viewService,
+                "DailyMissionViewService cannot be null"
+        );
     }
 
     public SendMessage createDailyMissionMessage(
@@ -39,6 +53,7 @@ public class DailyMissionHandler {
             long telegramId,
             String languageCode
     ) {
+        String language = BotLocalization.normalize(languageCode);
         LocalDate today = LocalDate.now(BOT_ZONE);
 
         generationService.generateForDate(today);
@@ -47,24 +62,22 @@ public class DailyMissionHandler {
                 viewService.getDailyMissionViews(
                         telegramId,
                         today,
-                        languageCode
+                        language
                 );
 
         SendMessage message = new SendMessage();
         message.setChatId(chatId);
 
         if (missions.isEmpty()) {
-            message.setText(
-                    "🌱 DAILY MISSIONS\n\n" +
-                            "No missions are available today. Please try again later."
-            );
+            message.setText(noMissionsText(language));
             return message;
         }
 
         StringBuilder text = new StringBuilder();
-        text.append("🌱 DAILY ECO MISSIONS\n");
+
+        text.append(title(language)).append("\n");
         text.append("📅 ").append(today).append("\n\n");
-        text.append("Complete your missions and earn eco points!\n\n");
+        text.append(introduction(language)).append("\n\n");
 
         List<List<InlineKeyboardButton>> keyboardRows =
                 new ArrayList<>();
@@ -72,24 +85,36 @@ public class DailyMissionHandler {
         for (int i = 0; i < missions.size(); i++) {
             DailyMissionView mission = missions.get(i);
 
-            text.append(i + 1).append(". ")
-                    .append(mission.title()).append("\n");
+            text.append(i + 1)
+                    .append(". ")
+                    .append(mission.title())
+                    .append("\n");
 
             text.append(mission.description()).append("\n");
-            text.append("🏷 Category: ")
-                    .append(mission.category()).append("\n");
-            text.append("⭐ Points: ")
-                    .append(mission.points()).append("\n");
 
-            text.append("Status: ")
-                    .append(getStatusLabel(mission.status()))
+            text.append(categoryLabel(language))
+                    .append(": ")
+                    .append(categoryName(mission.category(), language))
+                    .append("\n");
+
+            text.append(pointsLabel(language))
+                    .append(": ⭐ ")
+                    .append(mission.points())
+                    .append("\n");
+
+            text.append(statusLabel(language))
+                    .append(": ")
+                    .append(getStatusLabel(mission.status(), language))
                     .append("\n\n");
 
             if (mission.status() == MissionStatus.ASSIGNED) {
                 InlineKeyboardButton completeButton =
                         new InlineKeyboardButton();
 
-                completeButton.setText("✅ Complete");
+                completeButton.setText(
+                        completeButtonText(language)
+                );
+
                 completeButton.setCallbackData(
                         "dm:complete:" + mission.userMissionId()
                 );
@@ -97,7 +122,8 @@ public class DailyMissionHandler {
                 InlineKeyboardButton skipButton =
                         new InlineKeyboardButton();
 
-                skipButton.setText("⏭ Skip");
+                skipButton.setText(skipButtonText(language));
+
                 skipButton.setCallbackData(
                         "dm:skip:" + mission.userMissionId()
                 );
@@ -117,6 +143,7 @@ public class DailyMissionHandler {
         }
 
         message.setText(text.toString());
+
         return message;
     }
 
@@ -125,10 +152,12 @@ public class DailyMissionHandler {
             String callbackData,
             String languageCode
     ) {
+        String language = BotLocalization.normalize(languageCode);
+
         if (callbackData == null || callbackData.isBlank()) {
             return new CallbackResult(
                     false,
-                    "Invalid mission action."
+                    invalidActionText(language)
             );
         }
 
@@ -137,7 +166,15 @@ public class DailyMissionHandler {
         if (parts.length != 3 || !"dm".equals(parts[0])) {
             return new CallbackResult(
                     false,
-                    "Invalid mission action."
+                    invalidActionText(language)
+            );
+        }
+
+        if (!"complete".equals(parts[1])
+                && !"skip".equals(parts[1])) {
+            return new CallbackResult(
+                    false,
+                    invalidActionText(language)
             );
         }
 
@@ -145,17 +182,17 @@ public class DailyMissionHandler {
 
         try {
             userMissionId = Long.parseLong(parts[2]);
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException exception) {
             return new CallbackResult(
                     false,
-                    "Invalid mission ID."
+                    invalidMissionIdText(language)
             );
         }
 
         if (userMissionId <= 0) {
             return new CallbackResult(
                     false,
-                    "Invalid mission ID."
+                    invalidMissionIdText(language)
             );
         }
 
@@ -167,7 +204,7 @@ public class DailyMissionHandler {
                 viewService.getDailyMissionViews(
                         telegramId,
                         today,
-                        languageCode
+                        language
                 );
 
         boolean isAvailable = todaysMissions.stream()
@@ -179,7 +216,7 @@ public class DailyMissionHandler {
         if (!isAvailable) {
             return new CallbackResult(
                     false,
-                    "This mission is no longer available."
+                    unavailableMissionText(language)
             );
         }
 
@@ -194,11 +231,11 @@ public class DailyMissionHandler {
                 yield completed
                         ? new CallbackResult(
                         true,
-                        "Mission completed! Points awarded. 🌱"
+                        completedText(language)
                 )
                         : new CallbackResult(
                         false,
-                        "Mission was already processed."
+                        alreadyProcessedText(language)
                 );
             }
 
@@ -212,26 +249,202 @@ public class DailyMissionHandler {
                 yield skipped
                         ? new CallbackResult(
                         true,
-                        "Mission skipped."
+                        skippedText(language)
                 )
                         : new CallbackResult(
                         false,
-                        "Mission was already processed."
+                        alreadyProcessedText(language)
                 );
             }
 
             default -> new CallbackResult(
                     false,
-                    "Unknown mission action."
+                    invalidActionText(language)
             );
         };
     }
 
-    private String getStatusLabel(MissionStatus status) {
+    private String title(String language) {
+        return switch (language) {
+            case "uz" -> "🌱 KUNLIK EKOLOGIK VAZIFALAR";
+            case "ru" -> "🌱 ЕЖЕДНЕВНЫЕ ЭКОЗАДАНИЯ";
+            default -> "🌱 DAILY ECO MISSIONS";
+        };
+    }
+
+    private String introduction(String language) {
+        return switch (language) {
+            case "uz" ->
+                    "Vazifalarni bajaring va ekologik ballar to‘plang!";
+            case "ru" ->
+                    "Выполняйте задания и зарабатывайте эко-баллы!";
+            default ->
+                    "Complete your missions and earn eco points!";
+        };
+    }
+
+    private String noMissionsText(String language) {
+        return switch (language) {
+            case "uz" ->
+                    "🌱 KUNLIK VAZIFALAR\n\nBugun uchun vazifalar mavjud emas. Keyinroq qayta urinib ko‘ring.";
+            case "ru" ->
+                    "🌱 ЕЖЕДНЕВНЫЕ ЗАДАНИЯ\n\nНа сегодня заданий пока нет. Попробуйте позже.";
+            default ->
+                    "🌱 DAILY MISSIONS\n\nNo missions are available today. Please try again later.";
+        };
+    }
+
+    private String categoryLabel(String language) {
+        return switch (language) {
+            case "uz" -> "🏷 Kategoriya";
+            case "ru" -> "🏷 Категория";
+            default -> "🏷 Category";
+        };
+    }
+
+    private String pointsLabel(String language) {
+        return switch (language) {
+            case "uz" -> "Ball";
+            case "ru" -> "Баллы";
+            default -> "Points";
+        };
+    }
+
+    private String statusLabel(String language) {
+        return switch (language) {
+            case "uz" -> "Holat";
+            case "ru" -> "Статус";
+            default -> "Status";
+        };
+    }
+
+    private String getStatusLabel(
+            MissionStatus status,
+            String language
+    ) {
         return switch (status) {
-            case ASSIGNED -> "⏳ In progress";
-            case COMPLETED -> "✅ Completed";
-            case SKIPPED -> "⏭ Skipped";
+            case ASSIGNED -> switch (language) {
+                case "uz" -> "⏳ Jarayonda";
+                case "ru" -> "⏳ В процессе";
+                default -> "⏳ In progress";
+            };
+            case COMPLETED -> switch (language) {
+                case "uz" -> "✅ Bajarildi";
+                case "ru" -> "✅ Выполнено";
+                default -> "✅ Completed";
+            };
+            case SKIPPED -> switch (language) {
+                case "uz" -> "⏭ O‘tkazib yuborildi";
+                case "ru" -> "⏭ Пропущено";
+                default -> "⏭ Skipped";
+            };
+        };
+    }
+
+    private String categoryName(
+            String category,
+            String language
+    ) {
+        if (category == null || category.isBlank()) {
+            return switch (language) {
+                case "uz" -> "Boshqa";
+                case "ru" -> "Другое";
+                default -> "Other";
+            };
+        }
+
+        return switch (category.trim().toUpperCase(Locale.ROOT)) {
+            case "RECYCLING" -> switch (language) {
+                case "uz" -> "Qayta ishlash";
+                case "ru" -> "Переработка";
+                default -> "Recycling";
+            };
+            case "WATER" -> switch (language) {
+                case "uz" -> "Suv";
+                case "ru" -> "Вода";
+                default -> "Water";
+            };
+            case "ENERGY" -> switch (language) {
+                case "uz" -> "Energiya";
+                case "ru" -> "Энергия";
+                default -> "Energy";
+            };
+            case "BIODIVERSITY" -> switch (language) {
+                case "uz" -> "Biologik xilma-xillik";
+                case "ru" -> "Биоразнообразие";
+                default -> "Biodiversity";
+            };
+            default -> category;
+        };
+    }
+
+    private String completeButtonText(String language) {
+        return switch (language) {
+            case "uz" -> "✅ Bajarildi";
+            case "ru" -> "✅ Выполнить";
+            default -> "✅ Complete";
+        };
+    }
+
+    private String skipButtonText(String language) {
+        return switch (language) {
+            case "uz" -> "⏭ O‘tkazish";
+            case "ru" -> "⏭ Пропустить";
+            default -> "⏭ Skip";
+        };
+    }
+
+    private String completedText(String language) {
+        return switch (language) {
+            case "uz" ->
+                    "Vazifa bajarildi! Ballar hisobingizga qo‘shildi. 🌱";
+            case "ru" ->
+                    "Задание выполнено! Баллы начислены. 🌱";
+            default ->
+                    "Mission completed! Points awarded. 🌱";
+        };
+    }
+
+    private String skippedText(String language) {
+        return switch (language) {
+            case "uz" -> "Vazifa o‘tkazib yuborildi.";
+            case "ru" -> "Задание пропущено.";
+            default -> "Mission skipped.";
+        };
+    }
+
+    private String alreadyProcessedText(String language) {
+        return switch (language) {
+            case "uz" -> "Bu vazifa avvalroq qayta ishlangan.";
+            case "ru" -> "Это задание уже было обработано.";
+            default -> "Mission was already processed.";
+        };
+    }
+
+    private String unavailableMissionText(String language) {
+        return switch (language) {
+            case "uz" ->
+                    "Bu vazifa endi mavjud emas yoki allaqachon bajarilgan.";
+            case "ru" ->
+                    "Это задание больше недоступно или уже выполнено.";
+            default ->
+                    "This mission is no longer available or was already processed.";
+        };
+    }
+
+    private String invalidActionText(String language) {
+        return switch (language) {
+            case "uz" -> "Noto‘g‘ri vazifa amali.";
+            case "ru" -> "Некорректное действие с заданием.";
+            default -> "Invalid mission action.";
+        };
+    }
+
+    private String invalidMissionIdText(String language) {
+        return switch (language) {
+            case "uz" -> "Vazifa identifikatori noto‘g‘ri.";
+            case "ru" -> "Некорректный идентификатор задания.";
+            default -> "Invalid mission ID.";
         };
     }
 

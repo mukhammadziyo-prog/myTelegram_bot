@@ -1,4 +1,10 @@
 package com.ourlittleplanet.repositories;
 
-public class LeaderboardRepository {
+import com.ourlittleplanet.model.LeaderboardEntry;
+
+import java.util.List;
+
+public interface LeaderboardRepository {
+
+    List<LeaderboardEntry> findTop10WithUser(long telegramId);
 }
