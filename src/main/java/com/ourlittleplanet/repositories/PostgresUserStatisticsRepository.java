@@ -39,34 +39,36 @@ public class PostgresUserStatisticsRepository
         }
 
         String sql = """
-                SELECT
-                    COALESCE(
-                        SUM(um.points_awarded)
-                            FILTER (WHERE um.status = 'completed'),
-                        0
-                    ) AS total_points,
+        SELECT
+            u.telegram_id AS telegram_id,
 
-                    COUNT(um.id)
-                        FILTER (WHERE um.status = 'completed')
-                        AS completed_missions,
+            COALESCE(
+                SUM(um.points_awarded)
+                    FILTER (WHERE um.status = 'completed'),
+                0
+            ) AS total_points,
 
-                    COUNT(um.id)
-                        FILTER (WHERE um.status = 'assigned')
-                        AS active_missions,
+            COUNT(um.id)
+                FILTER (WHERE um.status = 'completed')
+                AS completed_missions,
 
-                    COUNT(um.id)
-                        FILTER (WHERE um.status = 'skipped')
-                        AS skipped_missions
+            COUNT(um.id)
+                FILTER (WHERE um.status = 'assigned')
+                AS active_missions,
 
-                FROM app_users AS u
+            COUNT(um.id)
+                FILTER (WHERE um.status = 'skipped')
+                AS skipped_missions
 
-                LEFT JOIN user_missions AS um
-                    ON um.telegram_id = u.telegram_id
+        FROM app_users AS u
 
-                WHERE u.telegram_id = ?
+        LEFT JOIN user_missions AS um
+            ON um.telegram_id = u.telegram_id
 
-                GROUP BY u.telegram_id
-                """;
+        WHERE u.telegram_id = ?
+
+        GROUP BY u.telegram_id
+        """;
 
         try (
                 Connection connection = connectionProvider.getConnection();
