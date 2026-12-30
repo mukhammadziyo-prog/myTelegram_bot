@@ -351,20 +351,25 @@ class PostgresUserMissionRepositoryTest {
     private long insertMission() throws SQLException {
 
         String sql = """
-                INSERT INTO missions (category, points, is_active)
-                VALUES (?, ?, ?)
-                RETURNING id
-                """;
+            INSERT INTO missions (
+                code,
+                category,
+                points,
+                is_active
+            )
+            VALUES (?, ?, ?, ?)
+            RETURNING id
+            """;
 
         try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(1, "recycling");
-            statement.setInt(2, 20);
-            statement.setBoolean(3, true);
+            statement.setString(1, "test_mission_" + System.nanoTime());
+            statement.setString(2, "recycling");
+            statement.setInt(3, 20);
+            statement.setBoolean(4, true);
 
             try (ResultSet resultSet = statement.executeQuery()) {
-
                 if (!resultSet.next()) {
                     throw new SQLException("Mission ID was not generated");
                 }

@@ -107,34 +107,36 @@ class PostgresMissionRepositoryTest {
     private long insertMission(
             String category,
             int points,
-            boolean active
+            boolean isActive
     ) throws SQLException {
 
         String sql = """
-                INSERT INTO missions (category, points, is_active)
-                VALUES (?, ?, ?)
-                RETURNING id
-                """;
+            INSERT INTO missions (
+                code,
+                category,
+                points,
+                is_active
+            )
+            VALUES (?, ?, ?, ?)
+            RETURNING id
+            """;
+
+        String code = "test_" + category + "_" + System.nanoTime();
 
         try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(1, category);
-            statement.setInt(2, points);
-            statement.setBoolean(3, active);
+            statement.setString(1, code);
+            statement.setString(2, category);
+            statement.setInt(3, points);
+            statement.setBoolean(4, isActive);
 
             try (ResultSet resultSet = statement.executeQuery()) {
-
                 if (!resultSet.next()) {
-                    throw new SQLException(
-                            "Mission ID was not generated"
-                    );
+                    throw new SQLException("Mission ID was not generated");
                 }
 
-                long id = resultSet.getLong("id");
-                createdMissionIds.add(id);
-
-                return id;
+                return resultSet.getLong("id");
             }
         }
     }
